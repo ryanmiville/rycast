@@ -18,7 +18,7 @@ pub enum Tab { General, Appearance, Hotkeys, Aliases, Extensions }
 pub struct TabRow { pub tab: Tab, pub title: str, pub group: str, pub icon: str, pub keywords: str }
 
 pub const TABS: [TabRow; 5] = [
-    TabRow { tab: .General, title: "General", group: "Blood Type", icon: "bloodtype-settings-gear", keywords: "open launch login startup screen display monitor mouse index rescan rankings folder data reload" }
+    TabRow { tab: .General, title: "General", group: "Blood Type", icon: "bloodtype-settings-gear", keywords: "open launch login startup compact search pill favorites expanded list screen display monitor mouse index rescan rankings folder data reload" }
     TabRow { tab: .Appearance, title: "Appearance", group: "Blood Type", icon: "bloodtype-settings-appearance", keywords: "theme dark light colors colours editor accent look" }
     TabRow { tab: .Hotkeys, title: "Hotkeys", group: "Blood Type", icon: "bloodtype-settings-command", keywords: "shortcuts keyboard record bind chord hyper caps lock" }
     TabRow { tab: .Aliases, title: "Aliases", group: "Blood Type", icon: "bloodtype-settings-alias", keywords: "alias abbreviation keyword" }
@@ -70,11 +70,12 @@ pub struct Settings {
     /// Asked for while it is open: its window comes to the front at its next turn.
     pub raise: bool = false
     pub login: LoginState = .Unknown
+    pub compact_search: bloodtype.control.Switch = .On
     pub hyper: Hyper
 }
 
 pub fn Settings.load(store: bloodtype.store.Store) -> Settings needs { std.sys.Fs } {
-    Settings { hyper: Hyper.load(store) }
+    Settings { hyper: Hyper.load(store), compact_search: store.read<bloodtype.control.Switch>("window-compact") ?? .On }
 }
 
 pub enum SettingsMsg {
@@ -103,6 +104,7 @@ pub enum SettingsMsg {
     Unbind { action: str }
     ResetHotkey { action: str }
     Login { on: bool }
+    CompactSearch { set: bloodtype.control.Switch }
     Rescan
     ForgetRankings
     ReloadPlugins
@@ -243,6 +245,7 @@ pub fn settings_step(mut s: State, move msg: SettingsMsg, mut cmds: ui.Cmds<Msg>
         .Unbind(action) => s.settings.notice = match bind_hotkey(mut s, action, .None) { .Err(why) => .Some(why.clone()), .Ok(_) => .None }
         .ResetHotkey(action) => reset_hotkey(mut s, action)
         .Login(on) => { let _ = set_login(mut s, on) }
+        .CompactSearch(set) => { let _ = compact_answer(mut s, .Some(set)) }
         .Rescan => rescan(mut s)
         .ForgetRankings => {
             forget_all(mut s)

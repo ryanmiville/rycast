@@ -93,7 +93,7 @@ priv fn ends_width(s: State, mut look: kit.Look, mut v: ui.View<Msg>, r: bloodty
 }
 
 /// An app whose picture hasn't landed (or has none) shows its initial.
-priv fn row_icon(s: State, mut look: kit.Look, mut v: ui.View<Msg>, r: bloodtype.launcher.Row, slot: Slot) {
+fn row_icon(s: State, mut look: kit.Look, mut v: ui.View<Msg>, r: bloodtype.launcher.Row, slot: Slot) {
     if r.icon is .File(path) {
         if look.pictures.get(kit.PictureKey.fit("app:${path}", slot.w, slot.h)) is .None { icon(s, mut look, mut v, "lead", .Glyph(initial(r.title)), slot); return }
     }

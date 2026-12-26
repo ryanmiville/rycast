@@ -3,6 +3,10 @@ namespace bloodtype
 
 pub fn draw_launcher(s: State, mut look: kit.Look, mut v: ui.View<Msg>) {
     look.caret_on = s.aids.caret.shows()
+    if !(s.aids.presentation is .Full | .Away) {
+        draw_pill(s, mut look, mut v)
+        return
+    }
     kit.panel(mut look, mut v, { mut look, mut v => inside(s, mut look, mut v) })
 }
 
@@ -10,6 +14,7 @@ fn inside(s: State, mut look: kit.Look, mut v: ui.View<Msg>) {
     keys(s, mut v)
     v.col("content", ui.Box { w: .Fill, h: .Fill }) { mut v =>
         search_bar(s, mut look, mut v)
+        if compact(s) && !(s.aids.presentation is .Folding(_)) { return }
         if sweeps(s) { kit.sweep(look, mut v, s.now_ms) } else { v.spacer("sweep", .Fill, .Fixed(2.0)) }
         v.col("view", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { look: look.mark(.List) }) }) { mut v =>
             let mix = look.palette.mix
@@ -18,6 +23,7 @@ fn inside(s: State, mut look: kit.Look, mut v: ui.View<Msg>) {
             look.palette.mix = mix
         }
     }
+    if !(s.aids.presentation is .Full | .Away) { return }
     foot(s, mut look, mut v)
     match s.phase {
         .Actions { picked, .. } => menu(s, mut look, mut v, picked)
@@ -50,6 +56,11 @@ priv fn keys(s: State, mut v: ui.View<Msg>) {
     v.key(.Char(','), kit.primary(), .Settings(.Open))
     toast_keys(s, mut v)
     ai_keys(s, mut v)
+    if compact(s) {
+        v.key(.Char('n'), control, .Key(.Down))
+        digit_keys(s, mut v)
+        return
+    }
     if s.phase is .Asking(_) && question(s) is .Some(Alert { always: .Some(_), .. }) { v.key(.Enter, kit.primary(), .Host(.Answer(.Always))) }
     if dropdown_of(s) is .Some(_) { v.key(.Char('p'), kit.primary(), .Key(.Dropdown)) }
     // A grid owns all four directions while it shows: the caret stays put, as in Raycast's.

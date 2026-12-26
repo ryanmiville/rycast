@@ -155,6 +155,15 @@ fn plugin_rows() -> Vec<Def> {
             ]
         }
         Def {
+            name: "window.compact", usage: "window compact [on|off]", example: "window compact off"
+            about: "start with the search bar and favorites (on) or the full list (off) on macOS"
+            ai: .Act, plugin: .Act, args: "{\"set\":\"off\"}"
+            tool: "Choose how Blood Type opens on macOS, or omit `set` to read the current setting."
+            params: [
+                Param { name: "set", kind: .Text, required: false, about: "`on` for compact search or `off` for the full list." }
+            ]
+        }
+        Def {
             name: "diag.capture", usage: "diag capture [PATH]", example: "diag capture"
             about: "save a file with the state the launcher is in, without any text from it, to send along when something looks wrong"
         }

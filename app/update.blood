@@ -113,6 +113,10 @@ priv fn press_caps(mut s: State, caps: Vec<str>, mut cmds: ui.Cmds<Msg>) {
 }
 
 fn press(mut s: State, key: Key, mut cmds: ui.Cmds<Msg>) {
+    if compact(s) {
+        if key is .Down { s.aids.presentation.step(.Browse); return }
+        if key is .Up | .Enter { return }
+    }
     // A question takes only its answers: ↵ and the primary button say yes, esc no.
     if s.phase is .Asking(_) { if key is .Enter | .Escape { answer_question(mut s, if key is .Enter { .Yes } else { .No }, mut cmds) }; return }
     if key is .Escape && cancel_drag(mut s) || ai_press(mut s, key, mut cmds) || scroll_key(mut s, key) { return }
@@ -142,9 +146,8 @@ fn press(mut s: State, key: Key, mut cmds: ui.Cmds<Msg>) {
             let has = row_actions(s).len()
             dispatch(mut s, .ToggleActions(has), mut cmds)
         }
-        // At root, a first Escape clears what was typed and a second one closes, as in Raycast's
-        // root search: a stray Escape doesn't throw the panel away mid-thought.
-        .Escape => if s.phase is .Open(_) && s.stack.is_empty() && !s.query.value.is_empty() {
+        // At root Escape clears the query or closes the list; from the pill it dismisses.
+        .Escape => if s.phase is .Open(_) && s.stack.is_empty() && (!s.query.value.is_empty() || starts_compact(s) && !compact(s)) {
             s.query.set("")
             dispatch(mut s, .QueryEdited, mut cmds)
         } else {
@@ -197,6 +200,7 @@ pub fn dispatch(mut s: State, event: bloodtype.launcher.Event, mut cmds: ui.Cmds
     told_selection(mut s)
     camera_follow(mut s)
     removal_follow(mut s, mut cmds)
+    present(mut s, event)
 }
 
 /// Lays the menu out when it changed, and keeps the pick in view when it moved. A wheel scrolls
@@ -230,6 +234,9 @@ pub fn refresh(mut s: State) {
     let rows: Vec<bloodtype.launcher.Row> = if s.stack.is_empty() { mention_rows(s.ai.engine.servers.list, s.ai.engine.tools.list, s.query.value) ?? root_list(s) }
         else { match s.stack[s.stack.len() - 1].content { .Ready(page) => page.rows(s.query.value, s.now_ms), _ => [] } }
     s.rows = move rows
+    if s.stack.is_empty() && s.query.value.is_empty() {
+        s.aids.favorites = s.rows.slice(0, favorite_count(s))
+    }
     layout_rows(mut s)
 }
 

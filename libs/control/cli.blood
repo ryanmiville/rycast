@@ -166,6 +166,7 @@ priv fn parse_words(w: [str], f: Flags) -> Command needs { std.sys.Fs, std.sys.E
         "welcome" if n == 2 && sub == "reset" => .App(.WelcomeReset)
         "window" if n == 2 && sub == "reset" => .App(.WindowReset)
         "window" if sub == "screen" && n < 4 => .App(.WindowScreen { set: if n == 3 { .Some(show_on(third)?) } else { .None } })
+        "window" if sub == "compact" && n < 4 => .App(.WindowCompact { set: if n == 3 { .Some(switch(w)?) } else { .None } })
         "diag" if sub == "capture" && n < 4 => .App(.DiagCapture { path: if n > 2 { .Some(absolute(third)) } else { .None } })
         "theme" => theme(w)?
         "login" if n < 3 => match sub { "" => .App(.Login {}), "on" => .App(.Login { set: .Some(.On) }), "off" => .App(.Login { set: .Some(.Off) }), _ => unknown(w)? }

@@ -28,6 +28,7 @@ priv fn answered_by(mut s: State, command: bloodtype.control.Command, mut cmds: 
         .App(.WelcomeReset) => { welcome_event(mut s, .Restart); .Done("the welcome card shows on the next summon") }
         .App(.WindowReset) => { reset_position(mut s); .Done("the launcher opens at its default spot") }
         .App(.WindowScreen { set }) => screen_answer(mut s, set)
+        .App(.WindowCompact { set }) => compact_answer(mut s, set)
         .App { does } => app_answer(mut s, does, mut cmds)
         .Ai { does } => match ai_command(mut s, does, mut cmds) { .Now(reply) => { s.host.promises.made = .None; reply }, .Later => .Done("asked") }
     }
@@ -89,6 +90,7 @@ priv fn panel_answer(mut s: State, command: bloodtype.control.PanelCommand, from
         .Pick { row } => {
             let n = count(s)
             if row >= n { return .Error { code: .NotFound, message: "row ${row} isn't showing (${n} rows)" } }
+            if compact(s) { s.aids.presentation.step(.Browse) }
             dispatch(mut s, .Pick { index: row, count: n }, mut cmds)
             .Done("picked row ${row}")
         }
@@ -98,7 +100,11 @@ priv fn panel_answer(mut s: State, command: bloodtype.control.PanelCommand, from
         }
         .Filter { value } => pick_choice(mut s, value, mut cmds)
         .FormSet { field, value } => set_field(mut s, field, value)
-        .Submit => { press(mut s, .Enter, mut cmds); .Done("submitted; the launcher is ${phase_name(s.phase)}") }
+        .Submit => {
+            if compact(s) { s.aids.presentation.step(.Browse) }
+            press(mut s, .Enter, mut cmds)
+            .Done("submitted; the launcher is ${phase_name(s.phase)}")
+        }
         .Back => { press(mut s, .Escape, mut cmds); .Done("the launcher is ${phase_name(s.phase)}") }
         // ⌘Y, as the keyboard sends it.
         .QuickLook => { press(mut s, .Peek, mut cmds); .Done("the launcher is ${phase_name(s.phase)}") }

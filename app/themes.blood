@@ -87,13 +87,19 @@ fn dress(t: Theming, mut look: kit.Look, mut worn: u64, resources: str, mut w: u
     true
 }
 
-/// The same for the launcher, whose theme may let the desktop through: macOS blurs it there with a
-/// popover's material. Elsewhere the fill shows as it is.
-fn dress_panel(t: Theming, mut look: kit.Look, mut worn: u64, resources: str, mut w: ui.Window) -> bool needs { ui.WindowHost } {
-    if !dress(t, mut look, mut worn, resources, mut w) { return false }
+@derive(Copy)
+struct PanelLook { turn: u64 = 0, full: bool = false }
+
+/// The native popover material covers the whole window. Keep it off behind the pill
+/// and during the transition, so the rest of the window stays transparent.
+fn dress_panel(s: State, mut look: kit.Look, mut worn: PanelLook, resources: str, mut w: ui.Window) -> bool needs { ui.WindowHost } {
+    let changed = dress(s.theme, mut look, mut worn.turn, resources, mut w)
+    let full = s.aids.presentation is .Full
+    if !changed && full == worn.full { return false }
+    worn.full = full
     let (before, after) = look.style.margins()
     // The material fills the window, so not under a panel that leaves room for its shadow.
-    let clear = look.palette.of(.Background).a < 1.0 && before + after <= 0.0
+    let clear = full && look.palette.of(.Background).a < 1.0 && before + after <= 0.0
     let _ = w.set_glass(ui.GlassKnobs {
         frost_opacity: if clear { 1.0 } else { 0.0 }
         corner_radius: if clear { look.style.panel_radius } else { 0.0 }

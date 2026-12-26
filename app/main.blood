@@ -209,8 +209,8 @@ fn exchange(mut s: State, mut r: ui.app.Runner<Win, Msg>, ask: Hands, done: std.
 
 /// Uploads what is waiting to draw, and asks for the pictures the last draw missed. True when the
 /// window has to draw again.
-fn settle(mut s: State, mut look: kit.Look, mut worn: u64, resources: str, mut w: ui.Window) -> bool needs { ui.WindowHost } {
-    let again = dress_panel(s.theme, mut look, mut worn, resources, mut w)
+fn settle(mut s: State, mut look: kit.Look, mut worn: PanelLook, resources: str, mut w: ui.Window) -> bool needs { ui.WindowHost } {
+    let again = dress_panel(s, mut look, mut worn, resources, mut w)
     if look.icons.settle(mut w) { again = true }
     if settle_reader(mut s, mut look) { again = true }
     for pair in move std.mem.replace(mut s.decoded, []) {
@@ -233,7 +233,7 @@ fn windows(mut s: State, mut look: kit.Look, resources: str, ask: Hands, orders:
     let opened = false
     // The theme each window is dressed in (`Theming.turn`). Pictures and faces belong to the window
     // they were uploaded to, so Settings and the overlays have a look each.
-    let worn: u64 = 0
+    let worn = PanelLook {}
     let (panel_put, pane_put) = (Worn {}, Worn {})
     let pane = look.fresh()
     let pane_worn: u64 = 0
@@ -259,7 +259,7 @@ fn windows(mut s: State, mut look: kit.Look, resources: str, ask: Hands, orders:
         if !opened && r.is_open(.Launcher) {
             opened = true
             host.store(r.window_handle(.Launcher), .Release)
-            let _ = r.with_window(.Launcher) { mut w => let _ = dress_panel(s.theme, mut look, mut worn, resources, mut w) }
+            let _ = r.with_window(.Launcher) { mut w => let _ = dress_panel(s, mut look, mut worn, resources, mut w) }
             let _ = r.send(mut s, .Launcher, .Summon, { mut s, move m, mut c => update(mut s, move m, mut c) })
             r.invalidate_all()
         }
@@ -296,6 +296,7 @@ fn declare(s: State, mut sh: ui.app.Shell<Win, Msg>) {
         kind: .FloatingPanel { size: ui.app.Size { w: kit.PANEL_W, h: kit.PANEL_H }, origin: host_origin(s), visible: !(s.phase is .Hidden) }
     })
     sh.on_change { info => .Active(info.focused) }
+    pill_clock(s, mut sh)
     native_windows(s, mut sh)
     if s.settings.display is .Window { declare_settings(s, mut sh) }
     // The overlays are made the first time one has something to say.
@@ -308,7 +309,7 @@ fn snap(mut s: State, mut look: kit.Look, resources: str, path: str, over: bool,
     let r = ui.app.Runner.open_headless<Win, Msg>(.Retina2x)
     defer r.close()
     let quiet: u64 = 0
-    let worn: u64 = 0
+    let worn = PanelLook {}
     let put = Worn {}
     let first = true
     r.wake_now()
@@ -316,12 +317,12 @@ fn snap(mut s: State, mut look: kit.Look, resources: str, path: str, over: bool,
     // Until a few turns pass with nothing left to land.
     while quiet < 4 && std.sys.Clock.now() < deadline {
         let _ = r.next(mut s,
-            { _, sh => sh.window(.Launcher, "Blood Type", kit.PANEL_W, kit.PANEL_H) },
+            { state, sh => { sh.window(.Launcher, "Blood Type", kit.PANEL_W, kit.PANEL_H); pill_clock(state, mut sh) } },
             { _, s, mut v => if over { draw_overlay(s, mut look, mut v) } else if s.settings.display is .InLauncher { kit.panel(mut look, mut v, { mut look, mut v => draw_settings(s, mut look, mut v) }, .Settings) } else { draw_launcher(s, mut look, mut v) } },
             { mut s, move m, mut c => update(mut s, move m, mut c) })
         if first {
             first = false
-            let _ = r.with_window(.Launcher) { mut w => let _ = dress_panel(s.theme, mut look, mut worn, resources, mut w) }
+            let _ = r.with_window(.Launcher) { mut w => let _ = dress_panel(s, mut look, mut worn, resources, mut w) }
             if paint is .Some(p) { repaint(mut look, p) }
             let _ = r.send(mut s, .Launcher, .Summon, { mut s, move m, mut c => update(mut s, move m, mut c) })
             r.invalidate_all()
@@ -337,7 +338,7 @@ fn snap(mut s: State, mut look: kit.Look, resources: str, path: str, over: bool,
         let waiting = camera_asks(s) || camera_showing(s) && !s.native.camera.shows && s.native.camera.machine.phase is .Live { .. } || !(s.scan is .Idle) || s.plugins.loading > 0 || !s.jobs.is_empty() || (!s.plugins.calls.is_empty() && !s.host.gate.asks()) || ai_waits(s) || removal_waits(s) || look.pictures.waiting() || s.host.reader is .Loading || s.preview is .Loading { .. }
         ask.take(mut s)
         if again { r.invalidate_all() }
-        if again || waiting { quiet = 0; std.sys.Clock.sleep(std.time.Duration { ns: 5_000_000 }) } else { quiet += 1 }
+        if again || waiting || s.aids.presentation.moving() || s.aids.digits.reveal is .Holding { quiet = 0; std.sys.Clock.sleep(std.time.Duration { ns: 5_000_000 }) } else { quiet += 1 }
         if quiet == 4 && !script.is_empty() {
             quiet = 0
             // One at a time: what a step opens has to land before the next one means anything.
@@ -365,6 +366,7 @@ fn play(scene: str) -> Vec<Msg> {
     for step in scene.split("|") {
         match step {
             "open" => {}
+            "hold-cmd" => steps.push(.Aid(.Mods(true)))
             "tab" => steps.push(.Ai(.Tab))
             "models" => steps.push(.Key(.Dropdown))
             "pageup" => steps.push(.Key(.PageUp))

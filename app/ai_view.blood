@@ -44,7 +44,9 @@ pub fn line_of(type_: kit.Type) -> f32 { if type_.line_height > 0.0 { type_.line
 
 /// Quick AI's view, in place of the panel's rows.
 pub fn draw_ai(s: State, mut look: kit.Look, mut v: ui.View<Msg>) {
-    v.col("ai", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+    // Reveal the final layout through the growing panel so the centered prompts stay put.
+    let height: ui.Sizing = if s.aids.presentation is .Expanding(_) { .Fixed(look.style.panel_h() - look.style.search_height - 2.0) } else { .Fill }
+    v.col("ai", ui.Box { w: .Fill, h: height }) { mut v =>
         if !s.ai.engine.tray.is_empty() { tray(s, mut look, mut v) }
         if s.ai.engine.next_behind() is .Some(i) { behind(s, i, mut look, mut v) }
         if s.ai.engine.live.chat.turns.is_empty() { look.texts.tall = 0.0; blank(s, mut look, mut v) } else { transcript(s, mut look, mut v) }

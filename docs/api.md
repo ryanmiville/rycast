@@ -343,6 +343,7 @@ What `BloodType.Run(command, args)` may send: Blood Type's own commands, the sam
 | `settings.open` | `bloodtype` | `done`, `unchanged` | Open Settings (general, appearance, hotkeys, extensions, aliases). |
 | `window.reset` | `bloodtype` | `done`, `unchanged` | Put the launcher back at its default spot (forget where it was dragged). |
 | `window.screen` | `bloodtype` | `done`, `unchanged` | Which display the launcher opens on: the mouse's, the one with the window in front, or the main one. |
+| `window.compact` | `bloodtype` | `done`, `unchanged` | Start with the search bar and favorites (on) or the full list (off) on macOS. |
 | `apps.rescan` | `bloodtype` | `done`, `unchanged` | Rescan installed applications. |
 | `apps.notifications` | `bloodtype` | `done`, `unchanged` | Open System Settings at an app's notifications (macOS only). |
 | `apps.uninstall` | `bloodtype` | `done`, `unchanged` | Show an app and the files it would leave behind, for you to move to the Trash (macOS only). |

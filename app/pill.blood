@@ -1,0 +1,167 @@
+/// The root search field keeps its identity (and focus) as its window opens below it.
+namespace bloodtype
+
+@derive(Copy, Eq, Hash, Show)
+pub enum Presentation {
+    Away
+    Arriving { frame: u64 }
+    Pill
+    Expanding { frame: u64 }
+    Full
+    Folding { frame: u64 }
+}
+
+@derive(Copy, Eq, Hash, Show)
+enum PresentEvent { Hide, Summon { favorites: bool }, Browse, Clear, Frame, Show }
+
+priv const FRAMES: u64 = 12
+
+fn Presentation.step(mut p: Presentation, e: PresentEvent) {
+    p = match e {
+        .Hide => .Away
+        .Summon(favorites) => if favorites { .Arriving(0) } else { .Pill }
+        .Show => .Full
+        .Browse => match p {
+            .Folding(f) => .Expanding(f)
+            .Pill | .Arriving(_) => .Expanding(0)
+            _ => p
+        }
+        .Clear => match p {
+            .Expanding(f) => .Folding(f)
+            .Full => .Folding(FRAMES)
+            _ => p
+        }
+        .Frame => match p {
+            .Arriving(f) => if f + 1 >= FRAMES { .Pill } else { .Arriving(f + 1) }
+            .Expanding(f) => if f + 1 >= FRAMES { .Full } else { .Expanding(f + 1) }
+            .Folding(f) => if f <= 1 { .Pill } else { .Folding(f - 1) }
+            _ => p
+        }
+    }
+}
+
+fn Presentation.moving(p: Presentation) -> bool { p is .Arriving(_) | .Expanding(_) | .Folding(_) }
+fn compact(s: State) -> bool { s.aids.presentation is .Arriving(_) | .Pill | .Folding(_) }
+
+fn starts_compact(s: State) -> bool { std.os.macos() && s.settings.compact_search is .On }
+
+fn compact_answer(mut s: State, set: Option<bloodtype.control.Switch>) -> bloodtype.control.Reply {
+    if !std.os.macos() { return .Unchanged("Compact search is only available on macOS") }
+    let mode = set ?? s.settings.compact_search
+    let text = if mode is .On { "Start with compact search" } else { "Start with the full list" }
+    if mode == s.settings.compact_search { return .Unchanged(text) }
+    s.settings.compact_search = mode
+    save(mut s, s.store.save("window-compact", mode))
+    if mode is .Off && compact(s) { s.aids.presentation.step(.Show) }
+    .Done(text)
+}
+
+fn favorite_count(s: State) -> u64 {
+    let n: u64 = 0
+    while n < 4 && n < s.rows.len() && s.rows[n].group is .Favorites { n += 1 }
+    n
+}
+
+fn present(mut s: State, e: bloodtype.launcher.Event) {
+    let next: PresentEvent = if s.phase is .Hidden { .Hide }
+        // The Linux host's window has an opaque background.
+        else if !starts_compact(s) || !(s.phase is .Open(_)) { .Show }
+        // Tab pushes a view and can receive more input during the opening animation.
+        else if on_ai(s) { .Browse }
+        else if !s.stack.is_empty() { .Show }
+        else if !s.query.value.is_empty() { .Browse }
+        else if e is .Summon { .Summon(favorite_count(s) > 0) }
+        else if e is .QueryEdited { .Clear }
+        else { return }
+    s.aids.presentation.step(next)
+}
+
+/// A named timer survives intervening keystrokes and disappears as soon as motion ends.
+fn pill_clock(s: State, mut sh: ui.app.Shell<Win, Msg>) {
+    if s.aids.presentation.moving() { sh.every("pill", std.time.millis(16), .Aid(.Motion)) }
+}
+
+priv fn ease(t: f32) -> f32 {
+    let left = 1.0 - std.num.clamp(t, 0.0, 1.0)
+    1.0 - left * left * left
+}
+
+priv fn inset(x: f32, y: f32) -> ui.Insets { ui.Insets { left: x, top: y, right: 0.0, bottom: 0.0, specified: true } }
+
+/// Spotlight's separate circles, for the first four available favorites. They slide from
+/// behind the field. The panel is drawn last, so it covers them as the list unfolds.
+fn draw_pill(s: State, mut look: kit.Look, mut v: ui.View<Msg>) {
+    let st = look.style
+    let p = look.palette
+    let n = s.aids.favorites.len()
+    let height = st.search_height
+    let pitch = 66.0
+    let tail = n.to_f32() * pitch
+    let width = std.num.min(600.0, kit.PANEL_W - tail - 12.0)
+    let start = (kit.PANEL_W - width - tail) / 2.0
+    let progress = match s.aids.presentation {
+        .Expanding(f) | .Folding(f) => ease(f.to_f32() / FRAMES.to_f32())
+        _ => 0.0
+    }
+    let x = start + (st.margins().0 - start) * progress
+    let w = width + (st.panel_w() - width) * progress
+    let h = height + (st.panel_h() - height) * progress
+    let radius = height * 0.5 + (st.panel_radius - height * 0.5) * progress
+    v.stack("backing", ui.Box { w: .Fill, h: .Fill, pad: inset(x, st.margins().0 * progress) }) { mut v =>
+        v.rect("outside", ui.Box.fill())
+        v.on_click(.Summon)
+        for i in 0..n {
+            let at = match s.aids.presentation {
+                .Arriving(f) => ease((f.to_f32() - i.to_f32()) / 9.0)
+                _ => 1.0 - progress
+            }
+            let left = width - 58.0 + (i + 1).to_f32() * pitch * at
+            favorite(s, mut look, mut v, i, left, at)
+        }
+        let surface = v.style(ui.Style {
+            bg: .Some(p.of(.Background))
+            radius
+            border_w: st.border_width
+            border: .Some(p.over(p.ground(), .Border))
+            clip_children: true
+            look: look.mark(.Panel)
+        })
+        v.stack("panel", ui.Box { w: .Fixed(w), h: .Fixed(h), style: surface }) { mut v => inside(s, mut look, mut v) }
+    }
+}
+
+priv fn favorite(s: State, mut look: kit.Look, mut v: ui.View<Msg>, i: u64, left: f32, at: f32) {
+    let p = look.palette
+    let ground = p.ground()
+    let top = std.num.max(0.0, (look.style.search_height - 58.0) / 2.0)
+    let style = v.style(ui.Style {
+        radius: 29.0
+        bg: .Some(p.of(.Background))
+        hover_bg: .Some(p.over(ground, .Control))
+        border_w: 1.0
+        border: .Some(p.over(ground, .Border))
+    })
+    v.stack("favorite-${i}", ui.Box { h: .Fill, pad: inset(left, top), style: v.style(ui.Style { opacity: at }) }) { mut v =>
+        v.col("circle", ui.Box { w: .Fixed(58.0), h: .Fixed(58.0), align: .Center, justify: .Center, style }) { mut v =>
+            row_icon(s, mut look, mut v, s.aids.favorites[i], Slot.square(40.0, ground))
+        }
+        if compact(s) { v.on_click(.ClickRow(i)) }
+        if digit_of(s, i) is .Some(number) {
+            let raised = p.over(p.of(.Raised), .Control, 0.4)
+            let key = v.style(ui.Style {
+                radius: 7.0
+                border_w: 1.0
+                border: .Some(p.over(raised, .Border))
+                bg: .Some(raised)
+                fade_enter: true
+                enter_dy: -4.0
+            })
+            v.col("corner", ui.Box { pad: inset(29.0, 40.0) }) { mut v =>
+                v.row("shortcut", ui.Box { w: .Fixed(33.0), h: .Fixed(21.0), justify: .Center, align: .Center, style: key }) { mut v =>
+                    kit.label(look, mut v, "digit", "⌘${number}", look.style.types.cap, .Text)
+                }
+                v.on_click(.ClickRow(i))
+            }
+        }
+    }
+}

@@ -135,6 +135,7 @@ fn follow_arguments(mut s: State) {
 
 /// Whether the picked row's own fields show after the query.
 fn inline(s: State) -> bool {
+    if compact(s) { return false }
     match s.host.filling { .Some(f) => f.origin is .Row && s.stack.is_empty() && !(s.phase is .Hidden | .Asking(_) | .Peek(_)), .None => false }
 }
 

@@ -112,6 +112,7 @@ priv fn app_name(c: AppCommand) -> str {
         .WelcomeReset => "welcome.reset"
         .WindowReset => "window.reset"
         .WindowScreen { .. } => "window.screen"
+        .WindowCompact { .. } => "window.compact"
         .DiagCapture { .. } => "diag.capture"
         .ThemeList => "theme.list"
         .ThemeSet { .. } => "theme.set"

@@ -1,0 +1,81 @@
+namespace bloodtype
+
+test "expanded start survives a restart, clearing a search and Escape" {
+    if !std.os.macos() { return }
+    provide { std.sys.MemFs, std.sys.Clock.Fixed } {
+        let store = bloodtype.store.Store { dir: "/data" }
+        assert Settings.load(store).compact_search is .On
+        let off: bloodtype.control.Switch = .Off
+        if store.save("window-compact", off) is .Some(change) { change.run()? }
+        let s = State.load(move store, "/resources", "/config", 0, 1)
+        let cmds = ui.Cmds.new<Msg>()
+        dispatch(mut s, .Summon, mut cmds)
+        assert s.aids.presentation is .Full
+        s.query.set("notes")
+        dispatch(mut s, .QueryEdited, mut cmds)
+        press(mut s, .Escape, mut cmds)
+        assert s.query.value.is_empty() && s.aids.presentation is .Full
+        press(mut s, .Escape, mut cmds)
+        assert s.phase is .Hidden
+        let _ = compact_answer(mut s, .Some(.On))
+        dispatch(mut s, .Summon, mut cmds)
+        assert compact(s)
+    }
+}
+
+@derive(Copy)
+priv struct PillModel {}
+
+impl verify.Model<Presentation, PresentEvent> for PillModel {
+    fn init(_m: Self, mut out: Vec<Presentation>) { out.push(.Away) }
+    fn actions(_m: Self, _s: Presentation, mut out: Vec<PresentEvent>) {
+        out.push(.Summon(true))
+        out.push(.Summon(false))
+        out.push(.Browse)
+        out.push(.Clear)
+        out.push(.Show)
+        out.push(.Frame)
+        out.push(.Hide)
+    }
+    fn step(_m: Self, s: Presentation, e: PresentEvent) -> Option<Presentation> {
+        let p = s
+        p.step(e)
+        .Some(p)
+    }
+    fn check(_m: Self, s: Presentation, mut broken: Vec<verify.FailureId>) {
+        let p = s
+        for _ in 0..16 { p.step(.Frame) }
+        let end: Presentation = match s {
+            .Away => .Away
+            .Full | .Expanding(_) => .Full
+            _ => .Pill
+        }
+        if p != end { broken.push(verify.FailureId.invariant("pill", .Custom("motion settles and stops requesting frames"))) }
+        p = s
+        p.step(.Hide)
+        p.step(.Frame)
+        if p != .Away { broken.push(verify.FailureId.invariant("pill", .Custom("a stale frame cannot reopen a hidden launcher"))) }
+        p = s
+        p.step(.Browse)
+        for _ in 0..16 { p.step(.Frame) }
+        if s != .Away && p != .Full { broken.push(verify.FailureId.invariant("pill", .Custom("typing or browsing always opens the list"))) }
+    }
+}
+
+test "all reachable launcher presentations settle" {
+    let _ = verify.spec<PillModel, Presentation, PresentEvent>(PillModel {}).explore(name: "pill")
+}
+
+test "clearing and immediately typing reverses the same motion" {
+    let p = Presentation.Away
+    p.step(.Summon(false))
+    assert p == .Pill
+    p.step(.Browse)
+    p.step(.Frame)
+    p.step(.Clear)
+    assert p == .Folding(1)
+    p.step(.Browse)
+    assert p == .Expanding(1)
+    p.step(.Browse)
+    assert p == .Expanding(1)
+}

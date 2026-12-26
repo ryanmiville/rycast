@@ -16,6 +16,11 @@ First of all, that it links: the build names several frameworks and one undocume
 
 ## Apps and files
 
+- With favorites pinned, summon the launcher and hold ⌘. Check the lower-right badges,
+  click a favorite and try ⌘1. With no favorites check that ⌘1 runs nothing. Try Ctrl-N,
+  ↓ and typing during the opening motion, then Esc twice. Check for a blurred rectangle
+  below the pill on the desktop.
+
 - `/tmp/probe apps`: every app once, with localised names and bundle ids; Finder and Settings are there.
 - `/tmp/probe icon /Applications/Safari.app`: finds a picture. In the app, colours and edges look right.
 - `/tmp/probe launch /System/Applications/TextEdit.app ~/some.txt`, `open https://…`, `reveal ~/some.txt`.

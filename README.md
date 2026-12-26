@@ -5,7 +5,11 @@
 
 A fast keyboard launcher for macOS, in the spirit of Raycast, written in [Blood](https://github.com/anomalyco/blood) and extended with JavaScript plugins that run on [Psychoscript](https://github.com/anomalyco/psychoscript).
 
-Press **⌥Space** to summon the panel, type to search, **↵** to run, **esc** to clear the search (again to dismiss). **⌘K** lists everything the picked row can do. Hold **⌘** for a moment to see **⌘1** to **⌘9** beside the first nine results; that chord opens one without moving to it.
+Press **⌥Space** to summon Blood Type. On macOS the search bar opens with up to four favorites beside it. Hold **⌘** to see their shortcuts, or press **⌘1** through **⌘4** directly. **Tab** opens Quick AI.
+
+Type to search or press **↓** or **Ctrl-N** to browse. **↵** runs the selected row and **⌘K** lists its actions. Hold **⌘** in the list to see **⌘1** through **⌘9** beside the first nine results. **Esc** clears the search and folds the list back into the bar in compact mode. Press it again to dismiss.
+
+To open directly into the full list, turn off **Settings → General → Start with compact search** or run `bloodtype window compact off`.
 
 It finds apps, files and commands, answers math, units, dates and currencies as you type, and comes with plugins for clipboard history, emoji, snippets, quicklinks, window management, your calendar, system actions and the pages of System Settings. Quick AI answers through your own [OpenCode](https://opencode.ai), and can use the launcher itself. The tools of your MCP servers there run from the launcher too, with no model (**Search MCP Tools**, or `@linear`). An answer that used them can be kept as a command (⌘K → **Save as Command**), which can have the model answer again from fresh data.
 
