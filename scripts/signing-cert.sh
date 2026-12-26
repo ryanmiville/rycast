@@ -32,7 +32,11 @@ case "${1:-}" in
     ;;
   new)
     DIR=${2:?usage: scripts/signing-cert.sh new <dir>}
+    umask 077
     mkdir -p "$DIR"
+    for file in key.pem cert.pem password.txt bloodtype-signing.p12; do
+      [ ! -e "$DIR/$file" ] || { echo "signing-cert.sh: refusing to overwrite $DIR/$file" >&2; exit 1; }
+    done
     CNF=$(mktemp); trap 'rm -f "$CNF" "$DIR/key.pem"' EXIT
     cat > "$CNF" <<CNF
 [req]
@@ -50,9 +54,9 @@ CNF
     openssl req -x509 -newkey rsa:2048 -nodes -days 7300 -config "$CNF" \
       -keyout "$DIR/key.pem" -out "$DIR/cert.pem" 2>/dev/null
     openssl rand -hex 24 | tr -d '\n' > "$DIR/password.txt"
-    # Legacy (SHA-1/3DES) PKCS#12: macOS's `security import` can't read OpenSSL 3's default.
-    legacy=(); openssl version | grep -q '^OpenSSL 3' && legacy=(-legacy)
-    openssl pkcs12 -export ${legacy[@]+"${legacy[@]}"} -name "$IDENTITY" -inkey "$DIR/key.pem" -in "$DIR/cert.pem" \
+    # macOS security import can't read the default PKCS#12 format from OpenSSL 3 and later.
+    openssl pkcs12 -export -keypbe PBE-SHA1-3DES -certpbe PBE-SHA1-3DES -macalg sha1 \
+      -name "$IDENTITY" -inkey "$DIR/key.pem" -in "$DIR/cert.pem" \
       -out "$DIR/bloodtype-signing.p12" -passout "file:$DIR/password.txt"
     echo "wrote $DIR/bloodtype-signing.p12, $DIR/password.txt and $DIR/cert.pem"
     ;;

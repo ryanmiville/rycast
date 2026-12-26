@@ -43,7 +43,9 @@ That builds `Blood Type.app`, puts it in `/Applications`, links the `bloodtype` 
 
 ### Permissions
 
-macOS asks for Accessibility and Input Monitoring when something first needs them: pasting, text expansion, window management, the Hyper Key. Grant them to **Blood Type**, not your terminal. Builds are signed ad hoc unless your keychain has the certificate `scripts/signing-cert.sh` makes, and macOS forgets those permissions at each ad hoc build, Homebrew's included. The old switches stay on in System Settings but do nothing, so after a Homebrew upgrade run `scripts/clear-permissions.sh`: it clears every permission Blood Type has, and macOS asks again. `scripts/build-app.sh --install` does it for you.
+macOS asks for Accessibility and Input Monitoring when something first needs them: pasting, text expansion, window management, the Hyper Key. Grant them to **Blood Type**. When upgrading from an ad hoc build to the first signed Homebrew release, you may need to remove Blood Type from those lists in System Settings and add it again. Later signed upgrades should keep your grants. Avoid running `scripts/clear-permissions.sh` after upgrades: it resets every grant.
+
+`scripts/release.sh` checks the bundle ID and signing certificate for both local and GitHub builds. On a new release Mac, import the original backup with `scripts/signing-cert.sh import <bloodtype-signing.p12>`. Keep that backup and its password safe: GitHub's `BLOODTYPE_SIGN_P12` (base64) and `BLOODTYPE_SIGN_P12_PASSWORD` secrets cannot be downloaded. This self-signed certificate provides a stable identity without Apple notarization. Local `scripts/build-app.sh --install` builds without a certificate still sign ad hoc and clear permissions.
 
 Some of the macOS side has not been tried on a Mac yet: [`docs/mac-check.md`](docs/mac-check.md) lists what.
 

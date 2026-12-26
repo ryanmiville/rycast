@@ -34,7 +34,11 @@ ZIP=build/Blood-Type.zip
 git merge-base --is-ancestor HEAD origin/main || die "HEAD isn't on origin/main; pull first"
 
 rm -f "$ZIP"
-BLOODTYPE_BUILD=$(git rev-list --count HEAD) scripts/build-app.sh
+# A new certificate, even with the same name, invalidates existing macOS grants.
+SIGNER=E07BAFA89E0A4FC28D50BAE3F0E81F7EF30032FB
+BLOODTYPE_SIGN=$SIGNER BLOODTYPE_SIGN_REQUIRED=1 BLOODTYPE_BUILD=$(git rev-list --count HEAD) scripts/build-app.sh
+codesign --verify --strict -R="identifier \"app.bloodtype.BloodType\" and certificate leaf = H\"$SIGNER\"" "$APP" ||
+  die "release needs the original Blood Type signing certificate and bundle ID"
 scripts/smoke-app.sh "$APP" ${PICTURES:+"$PICTURES"}
 /usr/bin/ditto -c -k --sequesterRsrc --keepParent "$APP" "$ZIP"
 echo "zipped $PWD/$ZIP"

@@ -4,8 +4,7 @@ name: Release
 # repository (scripts/release.sh). Start it from the Actions tab or with `gh workflow run release.yml`
 # when a Homebrew build is wanted, then point the tap at it (see scripts/publish.sh). Signing needs
 # the BLOODTYPE_SIGN_P12 (base64) and BLOODTYPE_SIGN_P12_PASSWORD secrets, from
-# scripts/signing-cert.sh: without them the build is signed ad hoc, and macOS forgets Blood Type's
-# permissions at each upgrade.
+# scripts/signing-cert.sh. Keep the same certificate across upgrades to preserve macOS permissions.
 on:
   workflow_dispatch:
     inputs:
@@ -43,8 +42,8 @@ jobs:
           P12_PASSWORD: ${{ secrets.BLOODTYPE_SIGN_P12_PASSWORD }}
         run: |
           if [ -z "$P12" ] || [ -z "$P12_PASSWORD" ]; then
-            echo "::warning::No signing secrets: signing ad hoc"
-            exit 0
+            echo "::error::Restore BLOODTYPE_SIGN_P12 and BLOODTYPE_SIGN_P12_PASSWORD before releasing."
+            exit 1
           fi
           # A throwaway keychain, unlocked for the run and first in the search list, so codesign
           # finds "Blood Type Code Signing" without a prompt.
@@ -58,7 +57,6 @@ jobs:
           rm -f "$RUNNER_TEMP/signing.p12"
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASS" "$KEYCHAIN" >/dev/null
           security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
-          echo "BLOODTYPE_SIGN=Blood Type Code Signing" >> "$GITHUB_ENV"
       - name: Build, check and publish
         env:
           GH_TOKEN: ${{ github.token }}
