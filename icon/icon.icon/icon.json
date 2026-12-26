@@ -1,0 +1,23 @@
+{
+  "fill-specializations": [
+    { "value": { "linear-gradient": ["srgb:0.62,0.66,0.95,1", "srgb:0.22,0.25,0.58,1"] } },
+    { "appearance": "dark", "value": { "linear-gradient": ["srgb:0.14,0.14,0.16,1", "srgb:0.045,0.045,0.055,1"] } }
+  ],
+  "groups": [
+    {
+      "layers": [
+        {
+          "name": "Void",
+          "image-name-specializations": [
+            { "value": "Void.png" },
+            { "appearance": "dark", "value": "VoidDark.png" }
+          ],
+          "glass": false
+        }
+      ],
+      "shadow": { "kind": "neutral", "opacity": 0.45 },
+      "translucency": { "enabled": false, "value": 0.5 }
+    }
+  ],
+  "supported-platforms": { "squares": ["macOS"] }
+}

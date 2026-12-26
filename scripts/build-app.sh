@@ -63,6 +63,7 @@ plist() {
   <key>CFBundleIdentifier</key><string>$BUNDLE_ID</string>
   <key>CFBundleExecutable</key><string>$NAME</string>
   <key>CFBundleIconFile</key><string>icon</string>
+  <key>CFBundleIconName</key><string>icon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
   <key>CFBundleShortVersionString</key><string>$VERSION</string>
@@ -116,6 +117,15 @@ cp "$BIN" "$APP/Contents/MacOS/$NAME"
 # -L: the plugins and docs among them are links.
 cp -RL "$ROOT/resources/." "$APP/Contents/Resources/"
 [ "$DEMOS" = 1 ] || rm -rf "$APP/Contents/Resources/plugins"/demo-*
+# macOS chooses the Dock appearance from the Icon Composer catalog. Keep the original
+# icns for older systems and builds with only Command Line Tools.
+if xcrun --find ictool >/dev/null 2>&1; then
+  xcrun actool "$ROOT/icon/icon.icon" --platform macosx --minimum-deployment-target 13.0 \
+    --app-icon icon --standalone-icon-behavior all --compile "$APP/Contents/Resources" \
+    --output-partial-info-plist "$OUT/icon.plist" --output-format human-readable-text
+else
+  echo "build-app.sh: Xcode 26+ needed for adaptive icons, using the static icon" >&2
+fi
 cp "$ROOT/icon/icon.icns" "$APP/Contents/Resources/icon.icns"
 cp "$ROOT/LICENSE" "$APP/Contents/Resources/LICENSE"
 plist > "$APP/Contents/Info.plist"
